@@ -6,6 +6,15 @@
     "dev:api": "npm --prefix apps/api run dev",
     "test": "npm --prefix apps/api test",
     "typecheck": "npm --prefix apps/api run typecheck && npm --prefix apps/web run typecheck",
-    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build"
+    "build": "npm --prefix apps/api run build && npm --prefix apps/web run build",
+    "lint": "eslint apps/api/src apps/api/tests apps/web/app apps/web/server tests",
+    "test:integration": "node tests/integration.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "typescript-eslint": "^8.74.0",
+    "vue-eslint-parser": "^10.5.1"
   }
 }

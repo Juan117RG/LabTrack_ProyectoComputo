@@ -198,7 +198,8 @@ async function receive(loan: Loan) {
     loading.value ||
     loadError.value ||
     !isManager.value ||
-    loan.status !== "approved"
+    loan.status !== "approved" ||
+    !returnCondition.value.trim()
   ) {
     return;
   }
@@ -397,9 +398,11 @@ async function receive(loan: Loan) {
             >
               <p>Confirma que recibiste físicamente el equipo.</p>
               <label class="block"
-                >Observaciones de recepción (opcional)
+                >Condición del equipo al recibirlo (obligatoria)
                 <textarea
                   v-model="returnCondition"
+                  required
+                  placeholder="Ejemplo: buen estado, completo y funcionando"
                   maxlength="1000"
                   :disabled="busy"
                   class="mt-2 block w-full rounded border p-2"

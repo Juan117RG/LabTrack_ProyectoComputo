@@ -86,14 +86,20 @@ test("return saves reception details and availability in one transaction", async
   assert.equal(db.statements.at(-1), "COMMIT");
   assert.equal(db.released(), true);
 });
-test("return accepts an empty optional observation", async () => {
-  database();
-  const res = await request(app)
-    .patch(endpoint)
-    .set("Authorization", `Bearer ${tokens.manager}`)
-    .send({});
-  assert.equal(res.status, 200);
-  assert.equal(res.body.data.return_condition, null);
+test("return requires a nonempty condition before writing", async () => {
+  const db = database();
+  for (const body of [
+    {},
+    { return_condition: "" },
+    { return_condition: "   " },
+  ]) {
+    const res = await request(app)
+      .patch(endpoint)
+      .set("Authorization", `Bearer ${tokens.manager}`)
+      .send(body);
+    assertErrorResponse(res, { status: 400, code: "VALIDATION_ERROR" });
+  }
+  assert.equal(db.statements.length, 0);
 });
 for (const status of ["pending", "rejected", "returned"]) {
   test(`return refuses ${status} loan without modifying records`, async () => {
@@ -101,7 +107,7 @@ for (const status of ["pending", "rejected", "returned"]) {
     const res = await request(app)
       .patch(endpoint)
       .set("Authorization", `Bearer ${tokens.manager}`)
-      .send({});
+      .send({ return_condition: "Buen estado" });
     assertErrorResponse(res, { status: 409, code: "LOAN_INVALID_STATUS" });
     assert.ok(!db.statements.some((sql) => sql.startsWith("UPDATE")));
     assert.equal(db.statements.at(-1), "ROLLBACK");
@@ -113,7 +119,7 @@ test("return rolls back when updating availability fails", async () => {
   const res = await request(app)
     .patch(endpoint)
     .set("Authorization", `Bearer ${tokens.manager}`)
-    .send({});
+    .send({ return_condition: "Buen estado" });
   assertErrorResponse(res, { status: 500 });
   assert.equal(db.statements.at(-1), "ROLLBACK");
   assert.ok(!db.statements.includes("COMMIT"));
@@ -124,7 +130,7 @@ test("return missing loan returns 404", async () => {
   const res = await request(app)
     .patch(endpoint)
     .set("Authorization", `Bearer ${tokens.manager}`)
-    .send({});
+    .send({ return_condition: "Buen estado" });
   assertErrorResponse(res, { status: 404 });
   assert.equal(db.statements.at(-1), "ROLLBACK");
 });
@@ -134,14 +140,16 @@ for (const role of ["student", "admin"]) {
     const res = await request(app)
       .patch(endpoint)
       .set("Authorization", `Bearer ${tokens[role]}`)
-      .send({});
+      .send({ return_condition: "Buen estado" });
     assertErrorResponse(res, { status: 403 });
     assert.equal(db.statements.length, 0);
   });
 }
 test("return requires authentication", async () => {
   const db = database();
-  const res = await request(app).patch(endpoint).send({});
+  const res = await request(app)
+    .patch(endpoint)
+    .send({ return_condition: "Buen estado" });
   assertErrorResponse(res, { status: 401 });
   assert.equal(db.statements.length, 0);
 });
