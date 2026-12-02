@@ -145,6 +145,15 @@ const loansController = {
       return successResponse(res, "Loan created successfully", loan);
     } catch (error: unknown) {
       if (error instanceof Error) {
+        if (error.message === "Active loan request already exists") {
+          return errorResponse(
+            res,
+            error.message,
+            "LOAN_ALREADY_REQUESTED",
+            409,
+            [],
+          );
+        }
         if (error.message === "Equipment not found") {
           return errorResponse(
             res,

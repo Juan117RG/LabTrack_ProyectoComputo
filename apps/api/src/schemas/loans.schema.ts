@@ -2,7 +2,11 @@ import { z } from "zod";
 
 const loansSchema = {
   returnLoan: z.object({
-    return_condition: z.string().trim().max(1000).optional(),
+    return_condition: z
+      .string()
+      .trim()
+      .min(1, "Describe la condición del equipo")
+      .max(1000),
   }),
   loanId: z.object({
     id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),

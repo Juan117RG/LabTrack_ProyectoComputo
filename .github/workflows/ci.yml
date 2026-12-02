@@ -12,6 +12,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install quality tools
+        run: npm ci
+      - name: Lint
+        run: npm run lint
       - name: Install API
         run: npm install --prefix apps/api
       - name: Install Web
@@ -26,3 +30,37 @@ jobs:
         run: npm run typecheck --prefix apps/web
       - name: Web build
         run: npm run build --prefix apps/web
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: labtrack
+          POSTGRES_PASSWORD: labtrack_local
+          POSTGRES_DB: labtrack_test
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U labtrack -d labtrack_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://labtrack:labtrack_local@127.0.0.1:54329/labtrack_test
+      TEST_DATABASE_URL: postgres://labtrack:labtrack_local@127.0.0.1:54329/labtrack_test
+      TEST_API_BASE: http://localhost:13001
+      PORT: 13001
+      CORS_ORIGIN: http://localhost:13000
+      NODE_ENV: test
+      JWT_SECRET: ci-only-disposable-secret-not-for-production-0123456789012345678901234567890123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --prefix apps/api
+      - run: npm run db:migrate --prefix apps/api
+      - run: npm run build --prefix apps/api
+      - name: Start isolated API
+        run: |
+          node apps/api/dist/server.js > /tmp/labtrack-api.log 2>&1 &
+          curl --fail --retry 20 --retry-delay 1 --retry-connrefused http://localhost:13001/api/health
+      - run: node tests/integration.mjs

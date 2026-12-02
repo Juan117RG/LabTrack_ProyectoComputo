@@ -1,7 +1,10 @@
+import { storeToRefs } from "pinia";
+import { useSessionStore } from "../stores/session";
+
 type SessionResponse = { data: { accessToken: string } };
 
 export function useAuth() {
-  const accessToken = useState<string | null>("access-token", () => null);
+  const { accessToken } = storeToRefs(useSessionStore());
   // Recupera el acceso usando la cookie HttpOnly, sin guardar tokens en localStorage.
   const restore = async () => {
     if (accessToken.value) {
