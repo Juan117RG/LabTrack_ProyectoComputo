@@ -1,109 +1,72 @@
 # LabTrack
 
-Sistema universitario de préstamo y devolución de equipos.
+Aplicación de préstamo y devolución de equipos universitarios.
 
-## Avance publicado
+## Arquitectura y enlaces
 
-- [Catálogo en Netlify](https://labtrack-computo.netlify.app/)
-- [Catálogo de la API en Render](https://labtrack-api-tdo1.onrender.com/api/equipment)
-- [Estado de la API](https://labtrack-api-tdo1.onrender.com/api/health)
+- Frontend Nuxt 4, Vue 3, TypeScript, Tailwind CSS y Pinia: https://labtrack-computo.netlify.app
+- API REST Express 5 en Docker/Render: https://labtrack-api-tdo1.onrender.com/api/health
+- Persistencia PostgreSQL en Render; desarrollo local con Docker Compose.
 
-Para probar el avance, registra un equipo desde Netlify y recarga la página. El
-registro debe seguir visible porque se guarda en PostgreSQL.
+## Instalación local
 
-## Inicio local
+Requisitos: Docker Desktop encendido, Git y Node.js 22 o superior para herramientas locales.
 
-Abre Docker Desktop y ejecuta `docker compose up --build` desde la raíz del
-repositorio. Abre el [frontend local](http://localhost:3000) o consulta el
-[catálogo de la API local](http://localhost:3001/api/equipment). Compose aplica
-las migraciones cuando crea el volumen de PostgreSQL por primera vez.
-
-## GitHub
-
-Crea ramas de trabajo desde `develop` y abre un PR hacia `develop`. Pide revisión
-a tu compañero y verifica el CI. Para publicar, abre un PR de `develop` hacia
-`master`.
-
-## Despliegue
-
-Netlify publica el frontend y usa `NUXT_PUBLIC_API_BASE` para acceder a la API.
-Render ejecuta `docker/api.Dockerfile`. Configura `DATABASE_URL` con la conexión
-interna de PostgreSQL y `CORS_ORIGIN` con el dominio público de Netlify.
-
-## Actualizar una base de datos existente
-
-Docker ejecuta las migraciones de inicio cuando crea el volumen. Si tu volumen
-ya existía, ejecuta la migración 002 con el servicio `db` encendido, desde la raíz
-del repositorio en PowerShell:
+1. Copia `.env.example` a `.env` en la raíz.
+2. Genera tu propio secreto y coloca el resultado en `JWT_SECRET` dentro de `.env`:
 
 ```powershell
-Get-Content -Raw database/migrations/002_equipment_availability.sql |
-  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U labtrack -d labtrack
+node -e "console.log(require('crypto').randomBytes(72).toString('base64'))"
 ```
 
-En Render, ejecuta el mismo archivo SQL en PostgreSQL antes de desplegar la API
-actualizada. La migración conserva los equipos y convierte el estado anterior
-`maintenance` a `unavailable`.
+3. Ejecuta `docker compose up --build -d`.
+4. Abre http://localhost:3000. La API está en http://localhost:3001/api/health.
 
-## Inicio de sesión
+Compose crea PostgreSQL y aplica los archivos SQL al iniciar un volumen nuevo. No borres un volumen con datos para actualizarlo. Para una base existente, usa `DATABASE_URL` y `npm run db:migrate --prefix apps/api`; el ejecutor registra los archivos aplicados en `schema_migrations`, usa una transacción y se puede repetir. En la imagen Docker de la API se puede ejecutar `node dist/scripts/migrate.js`.
 
-Para probarlo localmente, define `JWT_SECRET` en el archivo `.env` de la raíz con
-un secreto aleatorio de al menos 64 bytes. Si la base local ya tenía datos,
-aplica la migración 003 antes de probar el formulario:
+## Cuentas y permisos
+
+El registro público crea alumnos. El encargado (`manager`) registra equipos, aprueba, rechaza y confirma devoluciones. El administrador consulta préstamos y administra el catálogo; las decisiones de préstamos están reservadas al encargado.
+
+Para crear cuentas privilegiadas, define de forma privada `DATABASE_URL`, `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`, `SEED_MANAGER_EMAIL` y `SEED_MANAGER_PASSWORD`. Ejecuta `npm run db:seed --prefix apps/api` o el mismo comando desde el directorio de la API. Las contraseñas deben ser distintas, de al menos 16 caracteres y como máximo 72 bytes. El script conserva las cuentas compatibles existentes y no cambia sus contraseñas. Nunca publiques esos valores.
+
+## Flujo funcional
+
+1. Registra un alumno e inicia sesión.
+2. El encargado registra un equipo disponible.
+3. El alumno lo solicita desde el catálogo o desde Préstamos.
+4. El encargado aprueba o rechaza. La aprobación valida disponibilidad y actualiza préstamo y equipo en una sola transacción.
+5. Al recibir el equipo, el encargado registra obligatoriamente su condición. La fecha la establece el servidor.
+6. El equipo vuelve a estar disponible y la devolución aparece en Historial, con buscador y orden por fecha.
+
+Cada alumno consulta solamente sus préstamos. La API verifica permisos aunque se manipule la pantalla. Las contraseñas se almacenan con bcrypt, el acceso permanece en memoria mediante Pinia y la renovación usa una cookie HttpOnly del mismo dominio a través de Nuxt. No se guardan tokens en localStorage.
+
+## Calidad
 
 ```powershell
-Get-Content -Raw database/migrations/003_user_sessions.sql |
-  docker compose exec -T db psql -v ON_ERROR_STOP=1 -U labtrack -d labtrack
+npm ci
+npm ci --prefix apps/api
+npm ci --prefix apps/web
+npm run lint
+npm test
+npm run typecheck
+npm run build
 ```
 
-La pantalla `/login` usa rutas del mismo dominio en Nuxt. Esto permite que
-el navegador envíe la cookie de renovación HttpOnly sin compartirla con
-otro dominio. En Docker, Nuxt usa `NUXT_AUTH_API_BASE` como dirección interna
-de Express. En Netlify puedes definir esa variable con la URL HTTPS de la API.
-En Render, configura `JWT_SECRET`, `NODE_ENV=production` y aplica la migración
-003 antes de desplegar los cambios de autenticación.
+La prueba de integración real se ejecuta por separado: [instrucciones](docs/testing.md). Crea datos temporales únicamente en una base local dedicada `labtrack_test`, prueba concurrencia y rollback real y elimina sus propios registros al terminar.
 
-## Cuentas iniciales de admin y manager
+## Git y despliegue
 
-El registro público crea estudiantes. Las cuentas privilegiadas se crean con
-un script manual, después de aplicar las migraciones 001 a 004. El script no
-cambia roles, contraseñas ni el estado de usuarios existentes. Si un correo ya
-pertenece a un usuario de otro rol o desactivado, cancela toda la operación.
+Ramas de trabajo desde `develop`, revisión por el compañero y CI antes del merge. Una versión estable pasa a `master` mediante PR aprobado; Netlify y Render reconstruyen automáticamente. No se deben saltar las reglas de revisión.
 
-En una terminal PowerShell, desde la raíz, define la conexión de la base que
-quieres preparar y los cuatro valores privados. Las contraseñas deben ser
-distintas, de al menos 16 caracteres y como máximo 72 bytes. No uses los valores
-de ejemplo como contraseñas ni guardes secretos en archivos versionados.
+Variables de Netlify: `NUXT_PUBLIC_API_BASE` y `NUXT_AUTH_API_BASE` apuntan a la API HTTPS. En Render: `DATABASE_URL` interna, `JWT_SECRET` privado, `CORS_ORIGIN` con el dominio Netlify, `NODE_ENV=production` y `DEPLOYMENT_MODE=production` para cookies seguras. Ejecuta migraciones antes de usar nuevas columnas.
 
-```powershell
-$env:DATABASE_URL = 'CONEXION_DE_LA_BASE'
-$env:SEED_ADMIN_EMAIL = 'admin@labtrack.local'
-$env:SEED_MANAGER_EMAIL = 'manager@labtrack.local'
-# Define SEED_ADMIN_PASSWORD y SEED_MANAGER_PASSWORD de forma privada.
-npm --prefix apps/api run db:seed
-```
+## Entrega
 
-También puedes definirlos en `apps/api/.env` (ignorado por Git) y ejecutar
-`npm run db:seed` desde `apps/api`. No es necesario mantener las variables SEED
-en Render ni ejecutar el script al arrancar la API. Repetirlo conserva las
-cuentas y sus contraseñas. Usa estos correos y sus contraseñas en `/login`.
+- [Arquitectura](docs/architecture.md)
+- [API](docs/api.md)
+- [Backlog](docs/backlog.md)
+- [Pruebas y verificación](docs/testing.md)
+- [Guía de presentación y evidencias](docs/presentacion.md)
 
-## Pantallas de préstamos
-
-Desde el catálogo, abre **Préstamos**. Un estudiante puede elegir un equipo
-disponible, enviar su solicitud y consultar sus propios estados. El botón
-**Solicitar préstamo** del catálogo también lleva al formulario con el equipo
-seleccionado. La pantalla evita repetir una solicitud propia pendiente o aprobada.
-
-Con una cuenta `manager`, la misma página muestra todas las solicitudes y permite
-aprobar o rechazar las pendientes. Al aprobar, la API marca el equipo como no
-disponible. Usa **Actualizar** para consultar cambios de otras sesiones y el
-selector para filtrar por estado. El admin consulta todos los préstamos; la API
-actual reserva aprobar y rechazar al rol `manager`.
-
-Para la demostración, abre dos navegadores o perfiles: uno con el estudiante y
-otro con el manager. Solicita un equipo con el primero, apruébalo con el segundo
-y actualiza la lista del estudiante. Las devoluciones todavía no tienen una
-acción implementada. La API debe reforzar la aprobación simultánea de solicitudes
-del mismo equipo y la prevención de solicitudes duplicadas; la validación visual
-no reemplaza esas comprobaciones en el servidor.
+Las cuentas y los datos de prueba nunca deben incluir contraseñas públicas ni conexiones privadas en capturas o videos. Respaldar PostgreSQL antes de que venza el plan gratuito.

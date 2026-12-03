@@ -734,3 +734,23 @@ test("PATCH /api/loans/:id/reject rejects rejecting a non-pending loan", async (
   const updateQueries = queries.filter((q) => /^\s*UPDATE/i.test(q[0]));
   assert.equal(updateQueries.length, 0);
 });
+test("POST /api/loans rejects a duplicate active request in the database", async () => {
+  const queries = mockDatabase((sql) => {
+    if (/FROM equipment/i.test(sql)) {
+      return [{ id: 1, name: "Equipo", status: "available" }];
+    }
+    if (/FROM loans/i.test(sql)) {
+      return [{ id: 10 }];
+    }
+    return [];
+  });
+  const response = await request(app)
+    .post("/api/loans")
+    .set("Authorization", `Bearer ${studentToken}`)
+    .send({ user_id: studentUser.id, equipment_id: 1 });
+  assertErrorResponse(response, {
+    status: 409,
+    code: "LOAN_ALREADY_REQUESTED",
+  });
+  assert.ok(!queries.some(([sql]) => /INSERT INTO loans/.test(sql)));
+});

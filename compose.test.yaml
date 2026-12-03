@@ -1,0 +1,19 @@
+services:
+  db:
+    environment:
+      POSTGRES_DB: labtrack_test
+    ports: !override
+      - "127.0.0.1:54329:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labtrack -d labtrack_test"]
+  api:
+    environment:
+      DATABASE_URL: postgres://labtrack:labtrack_local@db:5432/labtrack_test
+      CORS_ORIGIN: http://localhost:13000
+    ports: !override
+      - "127.0.0.1:13001:3001"
+  web:
+    environment:
+      NUXT_PUBLIC_API_BASE: http://localhost:13001
+    ports: !override
+      - "127.0.0.1:13000:3000"

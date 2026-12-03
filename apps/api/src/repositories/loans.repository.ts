@@ -134,6 +134,14 @@ const loansRepository = {
       if (equipment.status !== "available") {
         throw new Error("Equipment is not available for loan");
       }
+      // El bloqueo del equipo serializa solicitudes para comprobar duplicados.
+      const duplicate = await client.query(
+        "SELECT id FROM loans WHERE user_id = $1 AND equipment_id = $2 AND status IN ('pending', 'approved')",
+        [loansData.user_id, loansData.equipment_id],
+      );
+      if (duplicate.rows.length) {
+        throw new Error("Active loan request already exists");
+      }
       const query = `
         INSERT INTO ${loansRepositoryTableName} (user_id, equipment_id, status, requested_at, approved_at, returned_at, return_condition)
         VALUES ($1, $2, $3, $4, $5, $6, $7)
