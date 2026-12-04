@@ -9,7 +9,12 @@ const loansSchema = {
       .max(1000),
   }),
   loanId: z.object({
-    id: z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+    id: z
+      .string()
+      .regex(/^\d+$/, "Loan ID must contain only digits")
+      .pipe(
+        z.coerce.number<string>().int().positive().max(Number.MAX_SAFE_INTEGER),
+      ),
   }),
   getLoans: z.object({
     status: z.enum(["pending", "approved", "returned", "rejected"]).optional(),
