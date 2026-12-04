@@ -77,6 +77,30 @@ try {
   const id = await item(manager);
   const x = await loan(a, id);
   const y = await loan(b, id);
+  // Comprueba los identificadores BIGINT con la respuesta real de PostgreSQL.
+  const ownLoan = await call(`/loans/${x}`, "GET", a.token);
+  assert.equal(ownLoan.status, 200);
+  assert.equal(Number(ownLoan.body.data.user_id), Number(a.id));
+  assert.equal((await call(`/loans/${x}`, "GET", b.token)).status, 403);
+  for (const invalidId of [
+    "abc",
+    "-1",
+    "0",
+    "1.5",
+    "1e0",
+    "0x1",
+    "9007199254740992",
+  ]) {
+    for (const action of ["read", "approve", "reject", "return"]) {
+      const response = await call(
+        `/loans/${invalidId}${action === "read" ? "" : `/${action}`}`,
+        action === "read" ? "GET" : "PATCH",
+        manager.token,
+        action === "return" ? { return_condition: "Buen estado" } : undefined,
+      );
+      assert.equal(response.status, 400, `${action}: ${invalidId}`);
+    }
+  }
   assert.equal(
     (
       await call("/loans", "POST", a.token, {

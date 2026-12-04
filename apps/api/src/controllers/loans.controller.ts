@@ -57,9 +57,10 @@ const loansController = {
       if (!loan) {
         return errorResponse(res, "Loan not found", "LOAN_NOT_FOUND", 404, []);
       }
+      // PostgreSQL devuelve los BIGINT como texto; compara el mismo formato.
       if (
         res.locals.user.role === "student" &&
-        res.locals.user.id !== loan?.user_id
+        String(res.locals.user.id) !== String(loan.user_id)
       ) {
         return errorResponse(
           res,
