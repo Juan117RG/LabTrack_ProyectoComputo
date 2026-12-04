@@ -226,12 +226,19 @@ async function receive(loan: Loan) {
 </script>
 
 <template>
-  <main class="mx-auto max-w-3xl space-y-6 p-6">
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <h1 class="text-2xl font-bold">
-        {{ canManage ? "Administrar préstamos" : "Mis préstamos" }}
-      </h1>
-      <nav aria-label="Navegación" class="flex gap-4 text-blue-800">
+  <main class="loans-page page-content space-y-6">
+    <header class="page-heading">
+      <div>
+        <span class="eyebrow">CADA EQUIPO, UNA NUEVA POSIBILIDAD</span>
+        <h1>
+          {{ canManage ? "Administrar préstamos" : "Mis préstamos"
+          }}<span>.</span>
+        </h1>
+        <p>
+          Da seguimiento a cada solicitud, desde el inicio hasta su devolución.
+        </p>
+      </div>
+      <nav aria-label="Navegación" class="page-quick-nav">
         <NuxtLink to="/catalogo">Catálogo</NuxtLink
         ><NuxtLink to="/login">Mi sesión</NuxtLink>
       </nav>
@@ -239,7 +246,7 @@ async function receive(loan: Loan) {
     <p v-if="!ready && !loadError" role="status">Comprobando sesión…</p>
     <p v-if="loadError" role="alert" class="text-red-700">{{ loadError }}</p>
     <template v-if="ready">
-      <nav aria-label="Secciones de préstamos" class="flex flex-wrap gap-3">
+      <nav aria-label="Secciones de préstamos" class="loan-tabs">
         <button
           type="button"
           :aria-pressed="section === 'loans'"
@@ -271,7 +278,7 @@ async function receive(loan: Loan) {
       </section>
       <form
         v-if="!canManage && section === 'loans'"
-        class="space-y-4 rounded-xl border border-slate-300 p-5"
+        class="request-panel panel space-y-4"
         @submit.prevent="submit"
       >
         <h2 class="text-lg font-bold">Solicitar un equipo</h2>
@@ -360,11 +367,13 @@ async function receive(loan: Loan) {
         <li
           v-for="loan in visibleLoans"
           :key="loan.id"
-          class="space-y-2 rounded-xl border border-slate-300 p-5"
+          class="loan-card panel space-y-2"
         >
           <div class="flex flex-wrap justify-between gap-2">
             <h2 class="font-bold">{{ equipmentName(loan.equipment_id) }}</h2>
-            <span>{{ labels[loan.status] ?? loan.status }}</span>
+            <span class="status-badge" :class="'loan-status-' + loan.status"
+              ><span></span>{{ labels[loan.status] ?? loan.status }}</span
+            >
           </div>
           <p class="text-sm text-slate-600">
             Solicitud #{{ loan.id }} · {{ date(loan.requested_at) }}

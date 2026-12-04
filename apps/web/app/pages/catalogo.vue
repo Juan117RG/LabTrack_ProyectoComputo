@@ -10,7 +10,7 @@ const {
   public: { apiBase },
 } = useRuntimeConfig();
 const url = `${apiBase.replace(/\/+$/, "")}/api/equipment`;
-const { accessToken, restore, request, canManage } = useAuth();
+const { restore, request, canManage } = useAuth();
 const ready = ref(false);
 useHead({ title: "Catálogo | LabTrack" });
 onMounted(async () => {
@@ -72,86 +72,258 @@ async function guardarEquipo() {
     guardando.value = false;
   }
 }
+
+const busqueda = ref("");
+const filtroEstado = ref("");
+const mostrarFormulario = ref(false);
+const equipos = computed(() => data.value?.data || []);
+const disponibles = computed(
+  () => equipos.value.filter((equipo) => equipo.status === "available").length,
+);
+const filtrados = computed(() =>
+  equipos.value.filter((equipo) => {
+    const texto = [equipo.name, equipo.description || ""]
+      .join(" ")
+      .toLocaleLowerCase("es-MX");
+    return (
+      texto.includes(busqueda.value.trim().toLocaleLowerCase("es-MX")) &&
+      (!filtroEstado.value || equipo.status === filtroEstado.value)
+    );
+  }),
+);
+function iconoEquipo(nombreEquipo: string) {
+  const valor = nombreEquipo.toLowerCase();
+  if (/micro|lente/.test(valor) && !/procesador/.test(valor)) {
+    return "scope";
+  }
+  if (/placa|arduino|fpga|procesador|cable/.test(valor)) {
+    return "chip";
+  }
+  if (/laptop|proyector|cámara|pantalla/.test(valor)) {
+    return "screen";
+  }
+  if (/metro|scopio|fuente|generador/.test(valor)) {
+    return "wave";
+  }
+  return "flask";
+}
 </script>
-
 <template>
-  <main v-if="ready" class="mx-auto max-w-xl space-y-6 p-6">
-    <header class="flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-bold">Catálogo de equipos</h1>
-      <NuxtLink
-        to="/prestamos"
-        class="font-semibold text-blue-800 hover:underline"
-        >Préstamos</NuxtLink
+  <main class="catalog-page page-content">
+    <header class="page-heading">
+      <div>
+        <span class="eyebrow">EXPLORA TU LABORATORIO</span>
+        <h1>Herramientas para tus ideas<span>.</span></h1>
+        <p>Encuentra el equipo ideal para tu próximo proyecto.</p>
+      </div>
+      <button
+        v-if="canManage"
+        type="button"
+        class="primary-button"
+        :aria-expanded="mostrarFormulario"
+        @click="mostrarFormulario = !mostrarFormulario"
       >
-      <NuxtLink
-        to="/login"
-        class="rounded font-semibold text-blue-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-700"
-      >
-        Mi sesión
-      </NuxtLink>
+        <LabIcon name="plus" />{{
+          mostrarFormulario ? "Cerrar formulario" : "Registrar equipo"
+        }}
+      </button>
+      <NuxtLink v-else to="/prestamos" class="secondary-button"
+        >Mis préstamos <LabIcon name="arrow"
+      /></NuxtLink>
     </header>
-
-    <form v-if="canManage" class="space-y-4" @submit.prevent="guardarEquipo">
-      <label class="block">
-        Nombre
-        <input
+    <section class="catalog-hero">
+      <div>
+        <span class="hero-kicker"
+          ><span class="live-dot"></span> ESPACIO PARA DESCUBRIR</span
+        >
+        <h2>De la curiosidad<br />al descubrimiento.</h2>
+        <p>
+          El siguiente gran experimento<br />comienza con el equipo correcto.
+        </p>
+        <span class="hero-footnote"
+          >EQUIPAMIENTO · APRENDIZAJE · COLABORACIÓN</span
+        >
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="hero-art-ring"></div>
+        <LabIcon name="scope" /><span class="art-cross cross-one">+</span
+        ><span class="art-cross cross-two">+</span
+        ><span class="art-caption">INSTRUMENTOS PARA IR MÁS ALLÁ</span>
+      </div>
+    </section>
+    <div class="catalog-stats" aria-label="Resumen del catálogo">
+      <div>
+        <span class="stat-icon"><LabIcon name="grid" /></span>
+        <div>
+          <strong>{{ ready && data ? equipos.length : "—" }}</strong
+          ><span>Equipos en el catálogo</span>
+        </div>
+      </div>
+      <div>
+        <span class="stat-icon mint"><LabIcon name="check" /></span>
+        <div>
+          <strong>{{ ready && data ? disponibles : "—" }}</strong
+          ><span>Disponibles para solicitar</span>
+        </div>
+      </div>
+      <div>
+        <span class="stat-icon amber"><LabIcon name="loans" /></span>
+        <div>
+          <strong>{{
+            ready && data ? equipos.length - disponibles : "—"
+          }}</strong
+          ><span>No disponibles</span>
+        </div>
+      </div>
+    </div>
+    <form
+      v-if="canManage && mostrarFormulario"
+      class="equipment-form panel"
+      @submit.prevent="guardarEquipo"
+    >
+      <div>
+        <span class="eyebrow">AMPLÍA EL CATÁLOGO</span>
+        <h2>Registrar un equipo</h2>
+      </div>
+      <label
+        >Nombre<input
           v-model="nombre"
-          class="block w-full rounded border p-2"
           maxlength="20"
           required
-        />
-      </label>
-
-      <label class="block">
-        Descripción (opcional)
-        <textarea
+          placeholder="Ej. Microscopio"
+      /></label>
+      <label
+        >Descripción (opcional)<textarea
           v-model="descripcion"
-          class="block w-full rounded border p-2"
           maxlength="200"
+          placeholder="Características, accesorios o información útil"
+          rows="2"
         ></textarea>
       </label>
-
       <button
         type="submit"
-        class="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50"
+        class="primary-button"
         :disabled="guardando || !data || !nombre.trim()"
       >
-        {{ guardando ? "Guardando…" : "Guardar" }}
+        {{ guardando ? "Guardando…" : "Guardar equipo" }}<LabIcon name="plus" />
       </button>
-      <p v-if="mensaje" role="status">{{ mensaje }}</p>
-      <p v-if="errorGuardado" role="alert" class="text-red-700">
+      <p v-if="mensaje" role="status" class="notice success">{{ mensaje }}</p>
+      <p v-if="errorGuardado" role="alert" class="notice error">
         {{ errorGuardado }}
       </p>
     </form>
-
-    <p v-if="status === 'idle' || status === 'pending'" role="status">
-      Cargando equipos…
-    </p>
-    <div v-else-if="error">
-      <p role="alert" class="text-red-700">No se pudo cargar el catálogo.</p>
-      <button type="button" class="text-blue-700 underline" @click="refresh()">
-        Reintentar
-      </button>
-    </div>
-    <ul v-else-if="data?.data.length" class="space-y-2">
-      <li
-        v-for="equipo in data.data"
-        :key="equipo.id"
-        class="rounded border p-3"
-      >
-        <strong>{{ equipo.name }}</strong>
-        <p class="text-sm text-slate-600">
-          Estado: {{ estados[equipo.status] ?? equipo.status }}
-        </p>
-        <p v-if="equipo.description">{{ equipo.description }}</p>
-        <NuxtLink
-          v-if="!canManage && equipo.status === 'available'"
-          :to="{ path: '/prestamos', query: { equipo: String(equipo.id) } }"
-          class="mt-3 inline-block rounded bg-blue-800 px-3 py-2 text-white"
-          >Solicitar préstamo</NuxtLink
+    <section class="equipment-section" aria-labelledby="equipment-heading">
+      <div class="section-heading">
+        <div>
+          <h2 id="equipment-heading">Catálogo de equipos</h2>
+          <p>Explora, encuentra y solicita.</p>
+        </div>
+        <span class="results-count" v-if="data"
+          >{{ filtrados.length }}
+          {{ filtrados.length === 1 ? "equipo" : "equipos" }}</span
         >
-      </li>
-    </ul>
-    <p v-else>Todavía no hay equipos registrados.</p>
+      </div>
+      <div class="catalog-toolbar">
+        <div class="search-box">
+          <LabIcon name="search" /><input
+            v-model="busqueda"
+            type="search"
+            aria-label="Buscar equipos"
+            placeholder="Buscar por nombre o descripción…"
+          />
+        </div>
+        <select v-model="filtroEstado" aria-label="Filtrar disponibilidad">
+          <option value="">Todos los estados</option>
+          <option value="available">Disponibles</option>
+          <option value="unavailable">No disponibles</option>
+        </select>
+      </div>
+      <p
+        v-if="!ready || status === 'idle' || status === 'pending'"
+        role="status"
+        class="empty-state"
+      >
+        Preparando tu laboratorio…
+      </p>
+      <div v-else-if="error" class="empty-state">
+        <p role="alert">No se pudo cargar el catálogo.</p>
+        <button type="button" class="secondary-button" @click="refresh()">
+          Reintentar
+        </button>
+      </div>
+      <ul v-else-if="filtrados.length" class="equipment-grid">
+        <li v-for="equipo in filtrados" :key="equipo.id" class="equipment-card">
+          <div
+            class="equipment-visual"
+            :class="'visual-' + iconoEquipo(equipo.name)"
+          >
+            <span class="instrument-number"
+              >LAB / {{ String(equipo.id).padStart(3, "0") }}</span
+            ><LabIcon :name="iconoEquipo(equipo.name)" /><span
+              class="instrument-detail"
+              aria-hidden="true"
+              >+</span
+            >
+          </div>
+          <div class="equipment-card-body">
+            <span
+              class="status-badge"
+              :class="
+                equipo.status === 'available'
+                  ? 'is-available'
+                  : 'is-unavailable'
+              "
+              ><span></span>{{ estados[equipo.status] ?? equipo.status }}</span
+            >
+            <h3>{{ equipo.name }}</h3>
+            <p>
+              {{
+                equipo.description ||
+                "Equipo de laboratorio para tus prácticas y proyectos."
+              }}
+            </p>
+            <NuxtLink
+              v-if="!canManage && equipo.status === 'available'"
+              :to="{ path: '/prestamos', query: { equipo: String(equipo.id) } }"
+              class="card-action"
+              >Solicitar préstamo <LabIcon name="arrow"
+            /></NuxtLink>
+            <span v-else class="card-footnote">{{
+              equipo.status === "available"
+                ? "Listo para un nuevo proyecto"
+                : "Consulta otros equipos disponibles"
+            }}</span>
+          </div>
+        </li>
+      </ul>
+      <div v-else class="empty-state">
+        <LabIcon name="search" />
+        <h3>
+          {{
+            equipos.length
+              ? "No encontramos ese equipo"
+              : "Tu catálogo está por comenzar"
+          }}
+        </h3>
+        <p>
+          {{
+            equipos.length
+              ? "Intenta con otro nombre o cambia el filtro."
+              : "Los equipos registrados aparecerán aquí."
+          }}
+        </p>
+        <button
+          v-if="busqueda || filtroEstado"
+          type="button"
+          class="text-button"
+          @click="
+            busqueda = '';
+            filtroEstado = '';
+          "
+        >
+          Limpiar filtros
+        </button>
+      </div>
+    </section>
   </main>
 </template>
