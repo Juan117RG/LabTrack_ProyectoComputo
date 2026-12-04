@@ -22,7 +22,12 @@ router.get(
   authMiddleware("student"),
   loansController.getLoansForCurrentUser,
 );
-router.get("/:id", authMiddleware("student"), loansController.getLoanById);
+router.get(
+  "/:id",
+  authMiddleware("student"),
+  validate(loansSchema.loanId, "params"),
+  loansController.getLoanById,
+);
 router.post(
   "/",
   authMiddleware("student"),
@@ -32,11 +37,13 @@ router.post(
 router.patch(
   "/:id/approve",
   authMiddleware("manager"),
+  validate(loansSchema.loanId, "params"),
   loansController.approveLoan,
 );
 router.patch(
   "/:id/reject",
   authMiddleware("manager"),
+  validate(loansSchema.loanId, "params"),
   loansController.rejectLoan,
 );
 

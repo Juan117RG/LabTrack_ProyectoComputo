@@ -303,6 +303,60 @@ test("GET /api/loans/:id returns loan by ID when student owns the loan", async (
   assert.deepEqual(response.body.data, loan);
 });
 
+for (const ownerId of [studentUser.id, otherStudentUser.id]) {
+  test(`GET /api/loans/:id checks ownership with PostgreSQL BIGINT strings (owner ${ownerId})`, async () => {
+    mockDatabase([
+      {
+        id: "1",
+        user_id: String(ownerId),
+        equipment_id: "1",
+        status: "pending",
+        requested_at: "2024-06-01T12:00:00Z",
+      },
+    ]);
+    const response = await request(app)
+      .get("/api/loans/1")
+      .set("Authorization", `Bearer ${studentToken}`);
+    if (ownerId === studentUser.id) {
+      assert.equal(response.status, 200);
+      assert.equal(response.body.data.user_id, String(studentUser.id));
+    } else {
+      assertErrorResponse(response, {
+        status: 403,
+        code: "LOAN_VIEW_FORBIDDEN",
+      });
+    }
+  });
+}
+
+for (const action of ["read", "approve", "reject", "return"] as const) {
+  test(`Loan ${action} rejects invalid identifiers before querying loans`, async () => {
+    for (const id of [
+      "abc",
+      "0",
+      "-1",
+      "1.5",
+      "1e0",
+      "0x1",
+      "9007199254740992",
+      "999999999999999999999999999999",
+    ]) {
+      const queries = mockDatabase([]);
+      const path = `/api/loans/${id}${action === "read" ? "" : `/${action}`}`;
+      const pending =
+        action === "read" ? request(app).get(path) : request(app).patch(path);
+      const response = await pending
+        .set("Authorization", `Bearer ${managerToken}`)
+        .send(action === "return" ? { return_condition: "Buen estado" } : {});
+      assertErrorResponse(response, { status: 400, code: "VALIDATION_ERROR" });
+      assert.ok(
+        !queries.some(([sql]) => /\bloans\b|BEGIN|UPDATE/i.test(sql)),
+        `${action}: ${id}`,
+      );
+    }
+  });
+}
+
 test("GET /api/loans/:id forbids student from viewing another student loan", async () => {
   const loan: Loan = {
     id: 1,
