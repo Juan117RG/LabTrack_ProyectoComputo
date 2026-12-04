@@ -45,94 +45,83 @@ async function register() {
 </script>
 
 <template>
-  <main class="min-h-dvh bg-slate-100 px-5 py-8 text-slate-950">
-    <div class="mx-auto max-w-5xl">
-      <NuxtLink to="/login" class="text-xl font-bold text-blue-800"
-        >LabTrack</NuxtLink
+  <main class="auth-form-page register-page">
+    <NuxtLink to="/login" class="back-link"
+      >← Volver al inicio de sesión</NuxtLink
+    >
+    <span class="eyebrow form-eyebrow">DA EL PRIMER PASO</span>
+    <h1 id="register-title">Un laboratorio de<br />posibilidades.</h1>
+    <p class="auth-intro">
+      Crea tu cuenta de estudiante y comienza a explorar.
+    </p>
+    <form class="auth-form" @submit.prevent="register">
+      <label for="register-name">Nombre completo</label>
+      <input
+        id="register-name"
+        v-model="name"
+        name="name"
+        autocomplete="name"
+        required
+        :disabled="busy"
+        placeholder="¿Cómo te llamas?"
+      />
+      <label for="register-email">Correo electrónico</label>
+      <input
+        id="register-email"
+        v-model="email"
+        name="email"
+        type="email"
+        autocomplete="username"
+        required
+        :disabled="busy"
+        placeholder="tu.correo@universidad.edu"
+      />
+      <label for="register-password">Contraseña</label>
+      <input
+        id="register-password"
+        v-model="password"
+        name="password"
+        :type="showPassword ? 'text' : 'password'"
+        autocomplete="new-password"
+        minlength="8"
+        required
+        :disabled="busy"
+        aria-describedby="password-help"
+        placeholder="Crea una contraseña segura"
+      />
+      <p id="password-help" class="field-hint">Usa al menos 8 caracteres.</p>
+      <label for="register-confirm">Confirmar contraseña</label>
+      <input
+        id="register-confirm"
+        v-model="confirmation"
+        name="confirmation"
+        :type="showPassword ? 'text' : 'password'"
+        autocomplete="new-password"
+        minlength="8"
+        required
+        :disabled="busy"
+        placeholder="Repite tu contraseña"
+      />
+      <button
+        type="button"
+        class="text-button password-toggle"
+        @click="showPassword = !showPassword"
       >
-      <section
-        class="mx-auto mt-10 w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9"
-        aria-labelledby="register-title"
+        {{ showPassword ? "Ocultar contraseñas" : "Mostrar contraseñas" }}
+      </button>
+      <p v-if="errorMessage" role="alert" class="notice error">
+        {{ errorMessage }}
+      </p>
+      <button
+        type="submit"
+        class="primary-button"
+        :disabled="busy || !name.trim()"
       >
-        <h1 id="register-title" class="text-3xl font-bold">Crear cuenta</h1>
-        <form class="mt-7 space-y-5" @submit.prevent="register">
-          <label class="block text-sm font-semibold">
-            Nombre
-            <input
-              v-model="name"
-              name="name"
-              autocomplete="name"
-              required
-              :disabled="busy"
-              class="mt-2 block w-full rounded-lg border border-slate-300 p-2.5"
-            />
-          </label>
-          <label class="block text-sm font-semibold">
-            Correo electrónico
-            <input
-              v-model="email"
-              name="email"
-              type="email"
-              autocomplete="username"
-              required
-              :disabled="busy"
-              class="mt-2 block w-full rounded-lg border border-slate-300 p-2.5"
-            />
-          </label>
-          <label class="block text-sm font-semibold">
-            Contraseña
-            <input
-              v-model="password"
-              name="password"
-              :type="showPassword ? 'text' : 'password'"
-              autocomplete="new-password"
-              minlength="8"
-              required
-              :disabled="busy"
-              aria-describedby="password-help"
-              class="mt-2 block w-full rounded-lg border border-slate-300 p-2.5"
-            />
-          </label>
-          <p id="password-help" class="text-sm text-slate-600"
-            >Usa al menos 8 caracteres.</p
-          >
-          <label class="block text-sm font-semibold">
-            Confirmar contraseña
-            <input
-              v-model="confirmation"
-              name="confirmation"
-              :type="showPassword ? 'text' : 'password'"
-              autocomplete="new-password"
-              minlength="8"
-              required
-              :disabled="busy"
-              class="mt-2 block w-full rounded-lg border border-slate-300 p-2.5"
-            />
-          </label>
-          <button
-            type="button"
-            class="text-sm font-semibold text-blue-800"
-            @click="showPassword = !showPassword"
-            >{{
-              showPassword ? "Ocultar contraseñas" : "Mostrar contraseñas"
-            }}</button
-          >
-          <p v-if="errorMessage" role="alert" class="text-sm text-red-700">{{
-            errorMessage
-          }}</p>
-          <button
-            type="submit"
-            :disabled="busy || !name.trim()"
-            class="w-full rounded-lg bg-blue-800 p-2.5 font-semibold text-white disabled:opacity-50"
-            >{{ busy ? "Creando cuenta…" : "Crear cuenta" }}</button
-          >
-        </form>
-        <NuxtLink
-          to="/login"
-          class="mt-6 inline-block text-sm font-semibold text-blue-800 hover:underline"
-          >Ya tengo cuenta</NuxtLink
-        >
-      </section>
-    </div>
+        {{ busy ? "Creando cuenta…" : "Crear cuenta" }}<LabIcon name="arrow" />
+      </button>
+    </form>
+    <p class="auth-switch">
+      ¿Ya tienes una cuenta? <NuxtLink to="/login">Inicia sesión</NuxtLink>
+    </p>
   </main>
 </template>
